@@ -1,11 +1,17 @@
 ---
-title: "dashboards"
+title: "Faith's Dashboard Lab"
 ---
 
-This is a Quarto website.
+Welcome! ⋆˙⟡ This is where I keep the interactive dashboards I've built in R with Quarto.
 
-To learn more about Quarto websites visit <https://quarto.org/docs/websites>.
+## Dashboards
 
-```{r}
-1 + 1
-```
+### 🍫 [Candy Showdown](candy.qmd)
+Chocolate vs. fruity: which side wins? Using FiveThirtyEight's candy rankings, I compare average win percentages, show every candy in an interactive plot, and list the top 5 in each camp.
+
+### 🐧 [Penguins](penguins.qmd)
+An interactive look at the Palmer Penguins data.
+
+---
+
+Want to see more of my work? Visit my [main website](https://faithmuller.github.io).

@@ -1,0 +1,23 @@
+[
+  {
+    "objectID": "candy.html",
+    "href": "candy.html",
+    "title": "Faith's Dashboard Lab",
+    "section": "",
+    "text": "candy"
+  },
+  {
+    "objectID": "index.html",
+    "href": "index.html",
+    "title": "Faith’s Dashboard Lab",
+    "section": "",
+    "text": "Welcome! ⋆˙⟡ This is where I keep the interactive dashboards I’ve built in R with Quarto."
+  },
+  {
+    "objectID": "index.html#dashboards",
+    "href": "index.html#dashboards",
+    "title": "Faith’s Dashboard Lab",
+    "section": "Dashboards",
+    "text": "Dashboards\n\n🍫 Candy Showdown\nChocolate vs. fruity: which side wins? Using FiveThirtyEight’s candy rankings, I compare average win percentages, show every candy in an interactive plot, and list the top 5 in each camp.\n\n\n🐧 Penguins\nAn interactive look at the Palmer Penguins data.\n\nWant to see more of my work? Visit my main website."
+  }
+]

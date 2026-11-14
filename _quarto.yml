@@ -3,18 +3,28 @@ project:
   output-dir: docs
 
 website:
-  title: "dashboards"
+  title: "Faith's Dashboard Lab"
   navbar:
-    left:
-      - href: index.qmd
-        text: Home
-      - about.qmd
+    right:
+      - href: https://faithmuller.github.io
+        text: "Home ⋆˙⟡"
+        icon: house-heart
+      - href: candy.qmd
+        text: "Candy Showdown 🍫"
+      - href: penguins.qmd
+        text: "Penguins 🐧"
+      - icon: github
+        href: https://github.com/faithmuller
+        target: _blank
+      - icon: linkedin'
+        href: https://www.linkedin.com/in/faith-muller-1a812b417/
+      
 
 format:
   html:
     theme:
-      - cosmo
-      - brand
+      light: minty
+      dark: darkly
     css: styles.css
     toc: true
 
