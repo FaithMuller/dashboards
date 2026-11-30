@@ -13,6 +13,8 @@ website:
         text: "Candy Showdown 🍫"
       - href: penguins.qmd
         text: "Penguins 🐧"
+      - href: majuro.qmd
+        text: "Majuro 🌊"
       - icon: github
         href: https://github.com/faithmuller
         target: _blank
