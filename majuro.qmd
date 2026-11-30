@@ -1,0 +1,173 @@
+---
+title: "Rising Seas in Majuro"
+format:
+  dashboard:
+    theme: flatly
+    nav-buttons:
+      - icon: house-fill
+        href: https://faithmuller.github.io
+        aria-label: My website
+---
+
+```{r}
+#| label: setup
+#| include: false
+
+library(tidyverse)
+library(plotly)
+library(DT)
+
+# ---- Daily data: load and clean ----
+sea <- read_csv("data/majuro-sea-level/d005.csv",
+                col_names = c("year", "month", "day", "sea_level_mm"))
+
+sea <- sea |>
+  filter(sea_level_mm != -32767) |>
+  mutate(date = make_date(year, month, day),
+         sea_level_cm = sea_level_mm / 10)
+
+# ---- Yearly averages (years with 300+ days of data) ----
+yearly <- sea |>
+  group_by(year) |>
+  summarise(days = n(),
+            avg_sea_level_cm = mean(sea_level_cm)) |>
+  filter(days >= 300)
+
+# Overall rise (mm per year), using all the years
+overall_rise <- round(coef(lm(avg_sea_level_cm ~ year, data = yearly))[2] * 10, 1)
+
+# Total rise from the first full year to the last, in cm
+total_rise <- round(overall_rise * (max(yearly$year) - min(yearly$year)) / 10)
+
+# ---- Seasons: each month compared to normal ----
+normal <- mean(sea$sea_level_cm)
+
+monthly <- sea |>
+  group_by(month) |>
+  summarise(avg_sea_level_cm = mean(sea_level_cm)) |>
+  mutate(diff_from_normal = avg_sea_level_cm - normal,
+         month_name = factor(month.abb[month], levels = month.abb))
+
+# ---- King tides from hourly data ----
+hourly <- read_csv("data/majuro-sea-level/h005.csv",
+                   col_names = c("year", "month", "day", "hour", "sea_level_mm"))
+
+daily_max <- hourly |>
+  filter(sea_level_mm != -32767) |>
+  group_by(year, month, day) |>
+  summarise(hours = n(),
+            max_cm = max(sea_level_mm) / 10,
+            .groups = "drop") |>
+  filter(hours >= 20)
+
+king_line <- quantile(daily_max$max_cm, 0.98)
+
+king_tides <- daily_max |>
+  filter(year %in% yearly$year) |>
+  group_by(year) |>
+  summarise(king_tide_days = sum(max_cm > king_line))
+```
+
+# Rising Seas
+
+## Row {height=20%}
+
+```{r}
+#| content: valuebox
+#| title: "Average rise per year"
+
+list(icon = "graph-up-arrow", color = "danger",
+     value = paste(overall_rise, "mm"))
+```
+
+```{r}
+#| content: valuebox
+#| title: "King tide days, 1994–2003"
+
+list(icon = "water", color = "info",
+     value = sum(king_tides$king_tide_days[king_tides$year <= 2003]))
+```
+
+```{r}
+#| content: valuebox
+#| title: "King tide days, 2016–2025"
+
+list(icon = "water", color = "primary",
+     value = sum(king_tides$king_tide_days[king_tides$year >= 2016]))
+```
+
+## Row {height=80%}
+
+```{r}
+#| title: "Sea level in Majuro is rising (hover over a point)"
+
+# The two low years, to label on the graph
+lows <- yearly |>
+  filter(year %in% c(1997, 2015))
+
+p1 <- ggplot(yearly, aes(x = year, y = avg_sea_level_cm)) +
+  geom_point(color = "#1f6f8b", size = 3) +
+  geom_smooth(method = "lm", formula = y ~ x, se = FALSE, color = "#e07a5f") +
+  geom_text(data = lows, aes(label = paste(year, "El Niño")),
+            nudge_y = -1.5, color = "#0b3c5d") +
+  annotate("text", x = 2018, y = max(yearly$avg_sea_level_cm) + 2,
+           label = paste("Up about", total_rise, "cm since 1994"),
+           color = "#e07a5f", size = 6, fontface = "bold") +
+  labs(x = "Year", y = "Sea level (cm)") +
+  theme_minimal(base_size = 16)
+
+ggplotly(p1)
+```
+
+# Seasons & King Tides
+
+## Row
+
+```{r}
+#| title: "Which months have the highest water? (average of all years)"
+
+ggplot(monthly, aes(x = month_name, y = diff_from_normal)) +
+  geom_col(fill = "#1f6f8b") +
+  geom_hline(yintercept = 0) +
+  labs(x = "Month", y = "Difference from normal (cm)") +
+  theme_minimal(base_size = 16)
+```
+
+```{r}
+#| title: "Are king tides happening more often?"
+
+ggplot(king_tides, aes(x = year, y = king_tide_days)) +
+  geom_col(fill = "#1f6f8b") +
+  scale_x_continuous(breaks = king_tides$year) +
+  labs(x = "Year", y = "Number of king tide days") +
+  theme_minimal(base_size = 16) +
+  theme(axis.text.x = element_text(angle = 45, vjust = 0.5))
+```
+
+# Tables
+
+## Row
+
+```{r}
+#| title: "Sea level by year (click a column name to sort)"
+
+yearly |>
+  left_join(king_tides, by = "year") |>
+  mutate(avg_sea_level_cm = round(avg_sea_level_cm, 1)) |>
+  select(year, days, avg_sea_level_cm, king_tide_days) |>
+  datatable(
+    colnames = c("Year", "Days with data", "Avg sea level (cm)", "King tide days"),
+    rownames = FALSE,
+    options = list(pageLength = 10)
+  )
+```
+
+# About
+
+## Row
+
+### About this dashboard
+
+::: {style="text-align: center;"}
+![High-tide flooding on the road to the airport in Majuro, December 6, 2021. Photo by Chewy Lin / AFP via Getty Images, used with permission.](images/majuro-flooding-2021.png){style="width: 100%; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 12px;"}
+:::

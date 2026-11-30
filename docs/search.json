@@ -19,5 +19,26 @@
     "title": "Faith’s Dashboard Lab",
     "section": "Dashboards",
     "text": "Dashboards\n\n🍫 Candy Showdown\nChocolate vs. fruity: which side wins? Using FiveThirtyEight’s candy rankings, I compare average win percentages, show every candy in an interactive plot, and list the top 5 in each camp.\n\n\n🐧 Penguins\nAn interactive look at the Palmer Penguins data.\n\nWant to see more of my work? Visit my main website."
+  },
+  {
+    "objectID": "majuro.html",
+    "href": "majuro.html",
+    "title": "Rising Seas in Majuro",
+    "section": "",
+    "text": "Quarto enables you to weave together content and executable code into a finished document. To learn more about Quarto see https://quarto.org."
+  },
+  {
+    "objectID": "majuro.html#quarto",
+    "href": "majuro.html#quarto",
+    "title": "Rising Seas in Majuro",
+    "section": "",
+    "text": "Quarto enables you to weave together content and executable code into a finished document. To learn more about Quarto see https://quarto.org."
+  },
+  {
+    "objectID": "majuro.html#running-code",
+    "href": "majuro.html#running-code",
+    "title": "Rising Seas in Majuro",
+    "section": "Running Code",
+    "text": "Running Code\nWhen you click the Render button a document will be generated that includes both content and the output of embedded code. You can embed code like this:\n\n1 + 1\n\n[1] 2\n\n\nYou can add options to executable code like this\n\n\n[1] 4\n\n\nThe echo: false option disables the printing of code (only output is displayed)."
   }
 ]
