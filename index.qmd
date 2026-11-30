@@ -12,6 +12,10 @@ Chocolate vs. fruity: which side wins? Using FiveThirtyEight's candy rankings, I
 ### 🐧 [Penguins](penguins.qmd)
 An interactive look at the Palmer Penguins data.
 
+### 🌊 [Rising Seas in Majuro](majuro.qmd)
+
+How has sea level changed in Majuro since 1993? Using tide gauge data from the University of Hawaiʻi Sea Level Center, I look at the long-term rise, the seasons and king tides.
+
 ---
 
 Want to see more of my work? Visit my [main website](https://faithmuller.github.io).
