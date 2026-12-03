@@ -9,6 +9,10 @@ format:
         aria-label: My website
 ---
 
+<style>
+.value-box-value { font-size: 2.5rem !important; }
+</style>
+
 ```{r}
 #| label: setup
 #| include: false
@@ -33,11 +37,9 @@ yearly <- sea |>
             avg_sea_level_cm = mean(sea_level_cm)) |>
   filter(days >= 300)
 
-# Overall rise (mm per year), using all the years
+# Rise per year (mm) and total rise (mm), using all the years
 overall_rise <- round(coef(lm(avg_sea_level_cm ~ year, data = yearly))[2] * 10, 1)
-
-# Total rise from the first full year to the last, in cm
-total_rise <- round(overall_rise * (max(yearly$year) - min(yearly$year)) / 10)
+total_rise <- round(overall_rise * (max(yearly$year) - min(yearly$year)))
 
 # ---- Seasons: each month compared to normal ----
 normal <- mean(sea$sea_level_cm)
@@ -47,6 +49,15 @@ monthly <- sea |>
   summarise(avg_sea_level_cm = mean(sea_level_cm)) |>
   mutate(diff_from_normal = avg_sea_level_cm - normal,
          month_name = factor(month.abb[month], levels = month.abb))
+
+highest_month <- monthly |> slice_max(diff_from_normal, n = 1)
+lowest_month  <- monthly |> slice_min(diff_from_normal, n = 1)
+
+# Label the highest and lowest months so the graph can color them
+monthly <- monthly |>
+  mutate(highlight = case_when(month == highest_month$month ~ "Highest",
+                               month == lowest_month$month  ~ "Lowest",
+                               TRUE                         ~ "Other"))
 
 # ---- King tides from hourly data ----
 hourly <- read_csv("data/majuro-sea-level/h005.csv",
@@ -66,15 +77,89 @@ king_tides <- daily_max |>
   filter(year %in% yearly$year) |>
   group_by(year) |>
   summarise(king_tide_days = sum(max_cm > king_line))
+
+# Average king tide days per year: first 10 years vs. last 10 years of data
+kt_early  <- round(mean(slice_head(king_tides, n = 10)$king_tide_days))
+kt_recent <- round(mean(slice_tail(king_tides, n = 10)$king_tide_days))
+
+# ---- El Niño index (NOAA) ----
+oni <- read_table("data/majuro-sea-level/oni.txt")
+
+# Each 3-month season is matched to its middle month (DJF -> Jan, JFM -> Feb ...)
+seasons <- c("DJF", "JFM", "FMA", "MAM", "AMJ", "MJJ",
+             "JJA", "JAS", "ASO", "SON", "OND", "NDJ")
+
+oni <- oni |>
+  mutate(month = match(SEAS, seasons),
+         phase = case_when(ANOM >= 0.5  ~ "El Niño",
+                           ANOM <= -0.5 ~ "La Niña",
+                           TRUE         ~ "Neutral")) |>
+  select(year = YR, month, oni = ANOM, phase)
+
+# Latest El Niño value
+oni_now <- oni |> slice_tail(n = 1)
+
+# ---- Monthly sea level for each year, to line up with El Niño ----
+# Keep months with 20+ days of data, then compare each month
+# to the average for that same month (so seasons don't get in the way)
+sea_monthly <- sea |>
+  group_by(year, month) |>
+  summarise(days = n(),
+            avg_sea_level_cm = mean(sea_level_cm),
+            .groups = "drop") |>
+  filter(days >= 20) |>
+  group_by(month) |>
+  mutate(diff_cm = avg_sea_level_cm - mean(avg_sea_level_cm)) |>
+  ungroup() |>
+  inner_join(oni, by = c("year", "month")) |>
+  mutate(date = make_date(year, month, 1))
+
+enso_summary <- sea_monthly |>
+  group_by(phase) |>
+  summarise(months = n(),
+            avg_diff_cm = round(mean(diff_cm), 1)) |>
+  mutate(phase = factor(phase, levels = c("La Niña", "Neutral", "El Niño")))
 ```
+
+# About
+
+## Row
+
+### About this project
+
+**Why Majuro?** I'm from Majuro, the capital of the Marshall Islands. Most of the land is only a few feet above sea level, so even a small rise in the ocean floods roads and homes. This dashboard looks at what the measurements say.
+
+**Questions this dashboard answers:**
+
+- Is the sea in Majuro rising, and by how much?
+- Which months have the highest water?
+- Are king tides happening more often?
+- How do El Niño and La Niña change sea level in Majuro?
+
+**Data sources:**
+
+- Sea level: Majuro tide gauge (station 005), University of Hawaiʻi Sea Level Center. Caldwell, P. C., M. A. Merrifield, P. R. Thompson (2015), doi:10.7289/V5V40S7W.
+- El Niño: Oceanic Niño Index (ONI), NOAA Climate Prediction Center.
+
+**How I cleaned the data:**
+
+- Removed days and hours with no reading (stored as -32767).
+- Only used years with at least 300 days of data, and months with at least 20 days.
+- A king tide day is a day whose highest hourly tide is in the top 2% of all days on record.
+
+### Photo
+
+::: {style="text-align: center;"}
+![High-tide flooding on the road to the airport in Majuro, December 6, 2021. Photo by Chewy Lin / AFP via Getty Images, used with permission.](images/majuro-flooding-2021.png){style="width: 100%; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 12px;"}
+:::
 
 # Rising Seas
 
-## Row {height=20%}
+## Row {height=25%}
 
 ```{r}
 #| content: valuebox
-#| title: "Average rise per year"
+#| title: "Rise per year"
 
 list(icon = "graph-up-arrow", color = "danger",
      value = paste(overall_rise, "mm"))
@@ -82,24 +167,24 @@ list(icon = "graph-up-arrow", color = "danger",
 
 ```{r}
 #| content: valuebox
-#| title: "King tide days, 1994–2003"
+#| title: "Years (1994–2025)"
 
-list(icon = "water", color = "info",
-     value = sum(king_tides$king_tide_days[king_tides$year <= 2003]))
+list(icon = "x-lg", color = "secondary",
+     value = max(yearly$year) - min(yearly$year))
 ```
 
 ```{r}
 #| content: valuebox
-#| title: "King tide days, 2016–2025"
+#| title: "Total rise since 1994"
 
-list(icon = "water", color = "primary",
-     value = sum(king_tides$king_tide_days[king_tides$year >= 2016]))
+list(icon = "arrow-up", color = "warning",
+     value = paste("≈", total_rise, "mm"))
 ```
 
-## Row {height=80%}
+## Row {height=75%}
 
 ```{r}
-#| title: "Sea level in Majuro is rising (hover over a point)"
+#| title: "Yearly average sea level"
 
 # The two low years, to label on the graph
 lows <- yearly |>
@@ -110,9 +195,6 @@ p1 <- ggplot(yearly, aes(x = year, y = avg_sea_level_cm)) +
   geom_smooth(method = "lm", formula = y ~ x, se = FALSE, color = "#e07a5f") +
   geom_text(data = lows, aes(label = paste(year, "El Niño")),
             nudge_y = -1.5, color = "#0b3c5d") +
-  annotate("text", x = 2018, y = max(yearly$avg_sea_level_cm) + 2,
-           label = paste("Up about", total_rise, "cm since 1994"),
-           color = "#e07a5f", size = 6, fontface = "bold") +
   labs(x = "Year", y = "Sea level (cm)") +
   theme_minimal(base_size = 16)
 
@@ -121,35 +203,88 @@ ggplotly(p1)
 
 # Seasons & King Tides
 
+## Row {height=25%}
+
+```{r}
+#| content: valuebox
+#| title: "Highest month"
+
+list(icon = "arrow-up-circle", color = "danger",
+     value = month.name[highest_month$month])
+```
+
+```{r}
+#| content: valuebox
+#| title: "Lowest month"
+
+list(icon = "arrow-down-circle", color = "primary",
+     value = month.name[lowest_month$month])
+```
+
+```{r}
+#| content: valuebox
+#| title: "Change in king tide days"
+
+# Trend line through all the years: extra king tide days per decade
+kt_trend <- round(coef(lm(king_tide_days ~ year, data = king_tides))[2] * 10)
+
+list(icon = "water", color = "warning",
+     value = paste0("+", kt_trend, " per decade"))
+```
+
+## Row {height=75%}
+
+```{r}
+#| title: "Average sea level by month"
+
+ggplot(monthly, aes(x = month_name, y = diff_from_normal, fill = highlight)) +
+  geom_col() +
+  geom_hline(yintercept = 0) +
+  scale_fill_manual(values = c("Highest" = "#e07a5f",
+                               "Lowest"  = "#0b3c5d",
+                               "Other"   = "gray75")) +
+  labs(x = "Month", y = "Difference from normal (cm)") +
+  theme_minimal(base_size = 16) +
+  theme(legend.position = "none")
+```
+
+```{r}
+#| title: "King tide days per year"
+
+p3 <- ggplot(king_tides, aes(x = year, y = king_tide_days)) +
+  geom_col(fill = "#1f6f8b") +
+  geom_smooth(method = "lm", formula = y ~ x, se = FALSE, color = "#e07a5f") +
+  scale_x_continuous(breaks = seq(1995, 2025, by = 5)) +
+  labs(x = "Year", y = "Number of king tide days") +
+  theme_minimal(base_size = 16)
+
+ggplotly(p3)
+```
+
+# El Niño
+
 ## Row
 
-```{r}
-#| title: "Which months have the highest water? (average of all years)"
+### Coming next
 
-ggplot(monthly, aes(x = month_name, y = diff_from_normal)) +
-  geom_col(fill = "#1f6f8b") +
-  geom_hline(yintercept = 0) +
-  labs(x = "Month", y = "Difference from normal (cm)") +
-  theme_minimal(base_size = 16)
-```
-
-```{r}
-#| title: "Are king tides happening more often?"
-
-ggplot(king_tides, aes(x = year, y = king_tide_days)) +
-  geom_col(fill = "#1f6f8b") +
-  scale_x_continuous(breaks = king_tides$year) +
-  labs(x = "Year", y = "Number of king tide days") +
-  theme_minimal(base_size = 16) +
-  theme(axis.text.x = element_text(angle = 45, vjust = 0.5))
-```
+How do El Niño and La Niña change sea level in Majuro? I'm still deciding on the best way to show this.
 
 # Tables
 
-## Row
+## Row {height=30%}
 
 ```{r}
-#| title: "Sea level by year (click a column name to sort)"
+#| title: "Sea level by El Niño phase"
+
+enso_summary |>
+  arrange(phase) |>
+  knitr::kable(col.names = c("Phase", "Number of months", "Sea level vs. normal (cm)"))
+```
+
+## Row {.tabset height=70%}
+
+```{r}
+#| title: "Sea level by year"
 
 yearly |>
   left_join(king_tides, by = "year") |>
@@ -162,12 +297,17 @@ yearly |>
   )
 ```
 
-# About
+```{r}
+#| title: "Sea level and El Niño by month"
 
-## Row
-
-### About this dashboard
-
-::: {style="text-align: center;"}
-![High-tide flooding on the road to the airport in Majuro, December 6, 2021. Photo by Chewy Lin / AFP via Getty Images, used with permission.](images/majuro-flooding-2021.png){style="width: 100%; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 12px;"}
-:::
+sea_monthly |>
+  mutate(month = month.abb[month],
+         diff_cm = round(diff_cm, 1)) |>
+  select(year, month, oni, phase, diff_cm) |>
+  datatable(
+    colnames = c("Year", "Month", "El Niño index", "Phase", "Sea level vs. normal (cm)"),
+    rownames = FALSE,
+    filter = "top",
+    options = list(pageLength = 10)
+  )
+```
