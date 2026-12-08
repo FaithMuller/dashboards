@@ -2,7 +2,9 @@
 title: "Rising Seas in Majuro"
 format:
   dashboard:
-    theme: flatly
+    theme:
+      light: [flatly, majuro.scss]
+      dark: [darkly, majuro.scss]
     nav-buttons:
       - icon: house-fill
         href: https://faithmuller.github.io
@@ -10,7 +12,7 @@ format:
 ---
 
 <style>
-.value-box-value { font-size: 2.5rem !important; }
+.value-box-value { font-size: 2.3rem !important; }
 </style>
 
 ```{r}
@@ -20,6 +22,11 @@ format:
 library(tidyverse)
 library(plotly)
 library(DT)
+
+# Theme colors (same as majuro.scss) so every graph matches
+navy  <- "#0b3c5d"
+ocean <- "#1f6f8b"
+coral <- "#e07a5f"
 
 # ---- Daily data: load and clean ----
 sea <- read_csv("data/majuro-sea-level/d005.csv",
@@ -39,7 +46,8 @@ yearly <- sea |>
 
 # Rise per year (mm) and total rise (mm), using all the years
 overall_rise <- round(coef(lm(avg_sea_level_cm ~ year, data = yearly))[2] * 10, 1)
-total_rise <- round(overall_rise * (max(yearly$year) - min(yearly$year)))
+years_since  <- max(yearly$year) - min(yearly$year)
+total_rise   <- round(overall_rise * years_since)
 
 # ---- Seasons: each month compared to normal ----
 normal <- mean(sea$sea_level_cm)
@@ -63,6 +71,7 @@ monthly <- monthly |>
 hourly <- read_csv("data/majuro-sea-level/h005.csv",
                    col_names = c("year", "month", "day", "hour", "sea_level_mm"))
 
+# Each day's highest tide (skip days missing more than 4 hours)
 daily_max <- hourly |>
   filter(sea_level_mm != -32767) |>
   group_by(year, month, day) |>
@@ -71,6 +80,7 @@ daily_max <- hourly |>
             .groups = "drop") |>
   filter(hours >= 20)
 
+# King tide cutoff: the height only the highest days reach (about 217 cm)
 king_line <- quantile(daily_max$max_cm, 0.98)
 
 king_tides <- daily_max |>
@@ -78,9 +88,8 @@ king_tides <- daily_max |>
   group_by(year) |>
   summarise(king_tide_days = sum(max_cm > king_line))
 
-# Average king tide days per year: first 10 years vs. last 10 years of data
-kt_early  <- round(mean(slice_head(king_tides, n = 10)$king_tide_days))
-kt_recent <- round(mean(slice_tail(king_tides, n = 10)$king_tide_days))
+# King tide trend using all the years: extra king tide days per decade
+kt_trend <- round(coef(lm(king_tide_days ~ year, data = king_tides))[2] * 10)
 
 # ---- El Niño index (NOAA) ----
 oni <- read_table("data/majuro-sea-level/oni.txt")
@@ -96,9 +105,6 @@ oni <- oni |>
                            TRUE         ~ "Neutral")) |>
   select(year = YR, month, oni = ANOM, phase)
 
-# Latest El Niño value
-oni_now <- oni |> slice_tail(n = 1)
-
 # ---- Monthly sea level for each year, to line up with El Niño ----
 # Keep months with 20+ days of data, then compare each month
 # to the average for that same month (so seasons don't get in the way)
@@ -111,14 +117,22 @@ sea_monthly <- sea |>
   group_by(month) |>
   mutate(diff_cm = avg_sea_level_cm - mean(avg_sea_level_cm)) |>
   ungroup() |>
-  inner_join(oni, by = c("year", "month")) |>
-  mutate(date = make_date(year, month, 1))
+  inner_join(oni, by = c("year", "month"))
 
 enso_summary <- sea_monthly |>
   group_by(phase) |>
   summarise(months = n(),
             avg_diff_cm = round(mean(diff_cm), 1)) |>
   mutate(phase = factor(phase, levels = c("La Niña", "Neutral", "El Niño")))
+
+# ---- Strong El Niño years: how much the sea dropped vs. the year before ----
+sea_of <- function(y) yearly$avg_sea_level_cm[yearly$year == y]
+
+enso_drops <- tibble(
+  event = c("1997 El Niño", "2015 El Niño"),
+  drop  = round(c(sea_of(1997) - sea_of(1996),
+                  sea_of(2015) - sea_of(2014)), 1)
+)
 ```
 
 # About
@@ -145,7 +159,7 @@ enso_summary <- sea_monthly |>
 
 - Removed days and hours with no reading (stored as -32767).
 - Only used years with at least 300 days of data, and months with at least 20 days.
-- A king tide day is a day whose highest hourly tide is in the top 2% of all days on record.
+- A king tide day is a day when the highest hourly tide is above `r round(king_line)` cm on the gauge.
 
 ### Photo
 
@@ -167,10 +181,10 @@ list(icon = "graph-up-arrow", color = "danger",
 
 ```{r}
 #| content: valuebox
-#| title: "Years (1994–2025)"
+#| title: "Years since 1994"
 
 list(icon = "x-lg", color = "secondary",
-     value = max(yearly$year) - min(yearly$year))
+     value = years_since)
 ```
 
 ```{r}
@@ -178,7 +192,7 @@ list(icon = "x-lg", color = "secondary",
 #| title: "Total rise since 1994"
 
 list(icon = "arrow-up", color = "warning",
-     value = paste("≈", total_rise, "mm"))
+     value = paste(total_rise, "mm"))
 ```
 
 ## Row {height=75%}
@@ -191,10 +205,10 @@ lows <- yearly |>
   filter(year %in% c(1997, 2015))
 
 p1 <- ggplot(yearly, aes(x = year, y = avg_sea_level_cm)) +
-  geom_point(color = "#1f6f8b", size = 3) +
-  geom_smooth(method = "lm", formula = y ~ x, se = FALSE, color = "#e07a5f") +
+  geom_point(color = ocean, size = 3) +
+  geom_smooth(method = "lm", formula = y ~ x, se = FALSE, color = coral) +
   geom_text(data = lows, aes(label = paste(year, "El Niño")),
-            nudge_y = -1.5, color = "#0b3c5d") +
+            nudge_y = -1.5, color = navy) +
   labs(x = "Year", y = "Sea level (cm)") +
   theme_minimal(base_size = 16)
 
@@ -223,13 +237,10 @@ list(icon = "arrow-down-circle", color = "primary",
 
 ```{r}
 #| content: valuebox
-#| title: "Change in king tide days"
-
-# Trend line through all the years: extra king tide days per decade
-kt_trend <- round(coef(lm(king_tide_days ~ year, data = king_tides))[2] * 10)
+#| title: "King tide days per decade"
 
 list(icon = "water", color = "warning",
-     value = paste0("+", kt_trend, " per decade"))
+     value = paste0("+", kt_trend))
 ```
 
 ## Row {height=75%}
@@ -237,23 +248,25 @@ list(icon = "water", color = "warning",
 ```{r}
 #| title: "Average sea level by month"
 
-ggplot(monthly, aes(x = month_name, y = diff_from_normal, fill = highlight)) +
+p2 <- ggplot(monthly, aes(x = month_name, y = diff_from_normal, fill = highlight)) +
   geom_col() +
   geom_hline(yintercept = 0) +
-  scale_fill_manual(values = c("Highest" = "#e07a5f",
-                               "Lowest"  = "#0b3c5d",
+  scale_fill_manual(values = c("Highest" = coral,
+                               "Lowest"  = navy,
                                "Other"   = "gray75")) +
   labs(x = "Month", y = "Difference from normal (cm)") +
   theme_minimal(base_size = 16) +
   theme(legend.position = "none")
+
+ggplotly(p2)
 ```
 
 ```{r}
 #| title: "King tide days per year"
 
 p3 <- ggplot(king_tides, aes(x = year, y = king_tide_days)) +
-  geom_col(fill = "#1f6f8b") +
-  geom_smooth(method = "lm", formula = y ~ x, se = FALSE, color = "#e07a5f") +
+  geom_col(fill = ocean) +
+  geom_smooth(method = "lm", formula = y ~ x, se = FALSE, color = coral) +
   scale_x_continuous(breaks = seq(1995, 2025, by = 5)) +
   labs(x = "Year", y = "Number of king tide days") +
   theme_minimal(base_size = 16)
@@ -261,17 +274,63 @@ p3 <- ggplot(king_tides, aes(x = year, y = king_tide_days)) +
 ggplotly(p3)
 ```
 
-# El Niño
+# El Niño {scrolling="true"}
 
-## Row
+## Row {height=170px}
 
-### Coming next
+```{r}
+#| content: valuebox
+#| title: "Sea level during El Niño"
 
-How do El Niño and La Niña change sea level in Majuro? I'm still deciding on the best way to show this.
+list(icon = "arrow-down", color = "danger",
+     value = paste(enso_summary$avg_diff_cm[enso_summary$phase == "El Niño"], "cm"))
+```
 
-# Tables
+```{r}
+#| content: valuebox
+#| title: "Sea level during La Niña"
 
-## Row {height=30%}
+list(icon = "arrow-up", color = "primary",
+     value = paste0("+", enso_summary$avg_diff_cm[enso_summary$phase == "La Niña"], " cm"))
+```
+
+## Row {height=480px}
+
+```{r}
+#| title: "Average sea level by El Niño phase"
+
+p4 <- ggplot(enso_summary, aes(x = phase, y = avg_diff_cm, fill = phase)) +
+  geom_col(width = 0.6) +
+  geom_hline(yintercept = 0) +
+  geom_text(aes(y = avg_diff_cm + if_else(avg_diff_cm > 0, 0.6, -0.6),
+                label = paste(avg_diff_cm, "cm")),
+            size = 5) +
+  scale_fill_manual(values = c("La Niña" = ocean,
+                               "Neutral" = "gray75",
+                               "El Niño" = coral)) +
+  scale_y_continuous(limits = c(-7, 5)) +
+  labs(x = NULL, y = "Sea level vs. normal (cm)") +
+  theme_minimal(base_size = 16) +
+  theme(legend.position = "none")
+
+ggplotly(p4, tooltip = c("x", "y"))
+```
+
+```{r}
+#| title: "Sea level drop in strong El Niño years (vs. the year before)"
+
+p5 <- ggplot(enso_drops, aes(x = event, y = drop)) +
+  geom_col(fill = coral, width = 0.5) +
+  geom_hline(yintercept = 0) +
+  geom_text(aes(y = drop - 1, label = paste(drop, "cm")), size = 5) +
+  scale_y_continuous(limits = c(-17, 0)) +
+  labs(x = NULL, y = "Change in sea level (cm)") +
+  theme_minimal(base_size = 16)
+
+ggplotly(p5, tooltip = c("x", "y"))
+```
+
+## Row {height=260px}
 
 ```{r}
 #| title: "Sea level by El Niño phase"
@@ -281,7 +340,9 @@ enso_summary |>
   knitr::kable(col.names = c("Phase", "Number of months", "Sea level vs. normal (cm)"))
 ```
 
-## Row {.tabset height=70%}
+# Tables
+
+## Row {.tabset}
 
 ```{r}
 #| title: "Sea level by year"
