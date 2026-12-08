@@ -352,6 +352,7 @@ yearly |>
   mutate(avg_sea_level_cm = round(avg_sea_level_cm, 1)) |>
   select(year, days, avg_sea_level_cm, king_tide_days) |>
   datatable(
+    style = "bootstrap5",
     colnames = c("Year", "Days with data", "Avg sea level (cm)", "King tide days"),
     rownames = FALSE,
     options = list(pageLength = 10)
@@ -366,6 +367,7 @@ sea_monthly |>
          diff_cm = round(diff_cm, 1)) |>
   select(year, month, oni, phase, diff_cm) |>
   datatable(
+    style = "bootstrap5",
     colnames = c("Year", "Month", "El Niño index", "Phase", "Sea level vs. normal (cm)"),
     rownames = FALSE,
     filter = "top",
