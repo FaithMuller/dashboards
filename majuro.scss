@@ -8,3 +8,19 @@ $info:       #5fa8d3;   // sky
 $secondary:  #6c7a89;
 $navbar-bg:  #0b3c5d;   // navy top bar
 $link-color: #e07a5f;
+
+/*-- scss:rules --*/
+
+// Make the interactive tables use the theme's text color
+// (dark text in light mode, light text in dark mode)
+.dataTables_wrapper,
+.dataTables_wrapper .dataTables_info,
+.dataTables_wrapper .dataTables_filter label,
+table.dataTable th,
+table.dataTable td {
+  color: $body-color !important;
+}
+
+table.dataTable tbody tr {
+  background-color: transparent !important;
+}
